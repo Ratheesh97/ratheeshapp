@@ -1,0 +1,37 @@
+trigger:
+- main
+
+pool:
+  name: Default   # உங்க Self-hosted agent pool name இங்க இருக்கணும்
+
+steps:
+# Step 1: SonarQube Scan-க்கு Ready பண்றது
+- task: SonarQubePrepare@7
+  displayName: '1. Prepare SonarQube Analysis'
+  inputs:
+    SonarQube: 'sonarqube-conn'
+    scannerMode: 'CLI'
+    configMode: 'manual'
+    cliProjectKey: 'Ratheeshapp'
+    cliProjectName: 'Ratheeshapp'
+    cliSources: '.'
+
+# Step 2: Source Code-ஐ Scan பண்றது (SAST)
+- task: SonarQubeAnalyze@7
+  displayName: '2. Run SonarQube SAST Analysis'
+
+# Step 3: Quality Gate Result Check பண்றது
+- task: SonarQubePublish@7
+  displayName: '3. Publish Quality Gate Result'
+  inputs:
+    pollingTimeoutSec: '300'
+
+# Step 4: Docker Image Build (SAST முடிஞ்சதும் நடக்கும்)
+- script: |
+    docker build -t ratheeshapp:$(Build.BuildId) .
+  displayName: '4. Build Docker Image'
+
+# Step 5: Trivy Container Vulnerability Scan
+- script: |
+    trivy image --severity HIGH,CRITICAL ratheeshapp:$(Build.BuildId)
+  displayName: '5. Run Trivy Image Scan'
